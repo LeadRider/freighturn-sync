@@ -24,9 +24,11 @@ jobs:
 
       - name: Compare core master with last synced commit
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          new=$(curl -fsSL -H "Accept: application/vnd.github+json" \
+          new=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/LeadRider/free-turn-proxy/commits/master | python3 -c 'import sys,json; print(json.load(sys.stdin)["sha"])')
           old=$(cat state/core-master.txt)
           echo "new=$new" >> "$GITHUB_OUTPUT"
