@@ -1,8 +1,8 @@
 name: Sync core
 
 # Следит за веткой master ядра LeadRider/free-turn-proxy. Если появился новый коммит,
-# отправляет repository_dispatch (core-updated) в LeadRider/vk-turn-proxy: тот обновит
-# submodule core/. Секрет VK_TURN_PROXY_TOKEN - PAT с правом repo на vk-turn-proxy.
+# отправляет repository_dispatch (core-updated) в LeadRider/turn-proxy-android: тот обновит
+# submodule core/. Секрет VK_TURN_PROXY_TOKEN - PAT с правом repo на turn-proxy-android.
 
 on:
   schedule:
@@ -40,7 +40,7 @@ jobs:
             echo "core master: ${old:0:7} -> ${new:0:7}"
           fi
 
-      - name: Notify vk-turn-proxy
+      - name: Notify turn-proxy-android
         if: steps.check.outputs.changed == 'true'
         env:
           TOKEN: ${{ secrets.VK_TURN_PROXY_TOKEN }}
@@ -54,7 +54,7 @@ jobs:
           curl -fsS -X POST \
             -H "Authorization: Bearer $TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/LeadRider/vk-turn-proxy/dispatches \
+            https://api.github.com/repos/LeadRider/turn-proxy-android/dispatches \
             -d "{\"event_type\":\"core-updated\",\"client_payload\":{\"sha\":\"$NEW\"}}"
           echo "$NEW" > state/core-master.txt
 
