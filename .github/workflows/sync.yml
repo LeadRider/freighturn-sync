@@ -1,0 +1,69 @@
+name: Sync core
+
+# Следит за веткой master ядра LeadRider/free-turn-proxy. Если появился новый коммит,
+# отправляет repository_dispatch (core-updated) в LeadRider/vk-turn-proxy: тот обновит
+# submodule core/. Секрет VK_TURN_PROXY_TOKEN - PAT с правом repo на vk-turn-proxy.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-core
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Compare core master with last synced commit
+        id: check
+        run: |
+          set -euo pipefail
+          new=$(curl -fsSL -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/LeadRider/free-turn-proxy/commits/master | python3 -c 'import sys,json; print(json.load(sys.stdin)["sha"])')
+          old=$(cat state/core-master.txt)
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          if [ "$new" = "$old" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "core master без изменений: ${new:0:7}"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "core master: ${old:0:7} -> ${new:0:7}"
+          fi
+
+      - name: Notify vk-turn-proxy
+        if: steps.check.outputs.changed == 'true'
+        env:
+          TOKEN: ${{ secrets.VK_TURN_PROXY_TOKEN }}
+          NEW: ${{ steps.check.outputs.new }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "::error::секрет VK_TURN_PROXY_TOKEN не задан"
+            exit 1
+          fi
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/LeadRider/vk-turn-proxy/dispatches \
+            -d "{\"event_type\":\"core-updated\",\"client_payload\":{\"sha\":\"$NEW\"}}"
+          echo "$NEW" > state/core-master.txt
+
+      - name: Save state
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/core-master.txt
+          git commit -m "state: core master ${NEW:0:7}"
+          git push origin HEAD:main
+        env:
+          NEW: ${{ steps.check.outputs.new }}
